@@ -168,3 +168,7 @@ Costs and limits:
 
 - CI (`.github/workflows/ci.yml`) builds the solution and runs both test suites on every push and pull request.
 - Releases (`.github/workflows/release.yml`): set `PackageVersion` in the project files, then push a tag `v<generator version>` (for example `v1.0.16`). The workflow checks that the tag matches, runs the tests, and pushes both packages to nuget.org (a package whose version is already there is skipped). It needs a `NUGET_API_KEY` repository secret.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

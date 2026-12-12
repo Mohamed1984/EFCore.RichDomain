@@ -8,6 +8,7 @@
 		<Description>Attributes for the EFCore.RichDomain source generator: [ModelEntity], [GenerateNavigation], [GenerateAddRemove] and [DeleteOrphans].</Description>
 		<PackageTags>efcore;entity-framework-core;ddd;domain-driven-design;rich-domain-model;navigation;attributes</PackageTags>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 	</PropertyGroup>
 
 	<!-- Local builds pack into the shared feed; CI (CI=true) keeps the default bin folder. -->

@@ -14,6 +14,7 @@
 		<Description>Roslyn source generator for EF Core rich domain models: generates lazy-loading navigations whose foreign keys and inverse navigations stay in step, Add/Remove and link/unlink methods, and analyzers that keep business code from bypassing them. Use with EFCore.RichDomain.Annotations.</Description>
 		<PackageTags>efcore;entity-framework-core;ddd;domain-driven-design;rich-domain-model;navigation;lazy-loading;source-generator</PackageTags>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<DevelopmentDependency>true</DevelopmentDependency>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 		<IncludeBuildOutput>false</IncludeBuildOutput>
