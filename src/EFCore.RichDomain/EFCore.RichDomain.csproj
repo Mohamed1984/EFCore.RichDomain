@@ -9,7 +9,7 @@
 		<!--<PreserveCompilationContext>true</PreserveCompilationContext>
 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>-->
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-		<PackageVersion>1.0.16</PackageVersion>
+		<PackageVersion>1.0.17</PackageVersion>
 		<PackageId>EFCore.RichDomain</PackageId>
 		<Description>Write EF Core business logic with OOP patterns, as if every entity were in memory. EFCore.RichDomain is a source generator for rich domain models (DDD) that makes that assumption hold. Mark a private field with [GenerateNavigation] and it generates a navigation that loads itself when reached (a lazy getter, or await Load{Name}Async()), and a setter that updates the foreign key and the inverse navigation immediately, so the object graph is never stale and nothing reaches the database until SaveChanges. Also generates foreign-key properties, Add/Remove and link/unlink methods for collections, and analyzers that stop code from bypassing them. Supports one-to-many, many-to-many, one-to-one, composite keys, owned types and TPH/TPT/TPC inheritance. The mapping is read from data annotations. Install together with EFCore.RichDomain.Annotations.</Description>
 		<PackageTags>efcore;entity-framework-core;ddd;domain-driven-design;rich-domain-model;navigation;lazy-loading;source-generator</PackageTags>
