@@ -11,6 +11,10 @@ jobs:
   publish:
     needs: test
     runs-on: ubuntu-latest
+    # nuget.org trusted publishing: GitHub's OIDC token is exchanged for a 1-hour API key; no stored secret
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -36,5 +40,12 @@ jobs:
           name: packages
           path: artifacts/*.nupkg
 
+      # requested right before the push: the temporary key is valid for one hour
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: MohamedMerzban1984
+
       - name: Push to nuget.org
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
