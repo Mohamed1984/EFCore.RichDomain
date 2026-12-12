@@ -1,8 +1,8 @@
 # EFCore.RichDomain
 
-A C# source generator for EF Core rich domain models (DDD style): private backing fields, navigations that stay consistent in memory, and no public setters on relationships.
+**Write EF Core business logic with OOP patterns, as if every entity were in memory.**
 
-**Design philosophy:** write business logic with OOP patterns, as if every entity were in memory. Navigate the object graph and keep the rules inside the entities; the generated code loads what's missing, keeps every relationship consistent, and leaves persistence to `SaveChanges`.
+EFCore.RichDomain is a C# source generator for rich domain models (DDD style) that makes that assumption hold. Navigate the object graph and keep the rules inside the entities: the generated code loads whatever isn't in memory when you reach it, keeps both ends of every relationship and its foreign key consistent immediately, and leaves persistence to `SaveChanges`. Relationships are private fields, with no public setters.
 
 **Documentation:** [docs/](docs/README.md): design philosophy, overview, quick start, reference, best practices, limitations and internals.
 
