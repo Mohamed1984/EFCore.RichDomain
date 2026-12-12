@@ -1,178 +1,210 @@
 # EFCore.RichDomain
 
-**Write EF Core business logic with OOP patterns, as if every entity were in memory.**
+[![NuGet](https://img.shields.io/nuget/v/EFCore.RichDomain.svg?label=EFCore.RichDomain)](https://www.nuget.org/packages/EFCore.RichDomain)
+[![NuGet](https://img.shields.io/nuget/v/EFCore.RichDomain.Annotations.svg?label=EFCore.RichDomain.Annotations)](https://www.nuget.org/packages/EFCore.RichDomain.Annotations)
+[![CI](https://github.com/Mohamed1984/EFCore.RichDomain/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohamed1984/EFCore.RichDomain/actions/workflows/ci.yml)
 
-EFCore.RichDomain is a C# source generator for rich domain models (DDD style) that makes that assumption hold. Navigate the object graph and keep the rules inside the entities: the generated code loads whatever isn't in memory when you reach it, keeps both ends of every relationship and its foreign key consistent immediately, and leaves persistence to `SaveChanges`. Relationships are private fields, with no public setters.
+**Write EF Core business logic with plain OOP, as if every entity were already in memory.**
 
-**Documentation:** [docs/](docs/README.md): design philosophy, overview, quick start, reference, best practices, limitations and internals.
+EFCore.RichDomain is a C# source generator. You declare relationships as private fields, and it writes the navigation code for you:
+- related data loads the first time you touch it;
+- both sides of a relationship and its foreign key stay in step immediately;
+- an analyzer stops code that would break that consistency.
 
-For every `[GenerateNavigation]` field it generates:
-- **the navigation property**, with a getter that lazy-loads synchronously once, and an async loader `Load{Name}Async()`;
-- **a setter that keeps both ends in step**: the inverse collection or reference, and the foreign-key property;
-- **foreign-key properties** (`DepartmentId`), written only by the navigation's setter;
-- with `[GenerateAddRemove]`: `addTo{Name}` / `removeFrom{Name}` for one-to-many, `link{Name}` / `unlink{Name}Async` for many-to-many;
-- **analyzers** that reject hand-written writes that would break that consistency (DDD006).
+Your rules live in the entities, not in services that have to remember which `Include`s to write.
 
-## Install
+## Packages
 
-```xml
-<PackageReference Include="EFCore.RichDomain" Version="1.0.16" PrivateAssets="all" />
-<PackageReference Include="EFCore.RichDomain.Annotations" Version="1.0.4" />
+| Package | What it is | Reference |
+|---|---|---|
+| [EFCore.RichDomain](https://www.nuget.org/packages/EFCore.RichDomain) | The source generator and analyzer. Compile time only; nothing ships with your app. | `PrivateAssets="all"` |
+| [EFCore.RichDomain.Annotations](https://www.nuget.org/packages/EFCore.RichDomain.Annotations) | The attributes (`[ModelEntity]`, `[GenerateNavigation]`, …). | normal |
+
+```bash
+dotnet add package EFCore.RichDomain
+dotnet add package EFCore.RichDomain.Annotations
 ```
 
-The attributes are in the `EFCore.RichDomain.Annotations` namespace.
+```xml
+<ItemGroup>
+  <PackageReference Include="EFCore.RichDomain" Version="1.0.16" PrivateAssets="all" />
+  <PackageReference Include="EFCore.RichDomain.Annotations" Version="1.0.4" />
+</ItemGroup>
+```
 
-## Example
+## The problem
+
+Take a simple rule: *a post can move to another blog only if that blog isn't full.*
+
+### With plain EF Core today
+
+```csharp
+public class Blog
+{
+    public int Id { get; set; }
+    public int MaxPosts { get; set; } = 100;
+    public List<Post> Posts { get; set; } = new();
+}
+
+public class Post
+{
+    public int Id { get; set; }
+    public int BlogId { get; set; }
+    public Blog Blog { get; set; } = null!;
+}
+
+// The rule lives in a service, because the entities can't load what they need.
+public class PostService(BloggingContext db)
+{
+    public async Task MoveAsync(int postId, int targetBlogId)
+    {
+        var post = await db.Posts.SingleAsync(p => p.Id == postId);
+        var target = await db.Blogs
+            .Include(b => b.Posts)              // forget this and Posts is empty: the check silently passes
+            .SingleAsync(b => b.Id == targetBlogId);
+
+        if (target.Posts.Count >= target.MaxPosts)
+            throw new InvalidOperationException("The blog is full.");
+
+        post.Blog = target;                     // the old blog still lists the post, and BlogId is unchanged,
+                                                // until EF runs DetectChanges
+        await db.SaveChangesAsync();
+    }
+}
+```
+
+What goes wrong:
+- **The rule is outside the model.** Public setters let any code write `post.BlogId = 42` and skip it.
+- **Every caller must know what to load.** A missing `Include` doesn't fail; you just get an empty collection or a `null`.
+- **The object graph is stale until `DetectChanges`.** Logic that runs before `SaveChanges` still finds the post in the old blog's `Posts` and the old value in `BlogId`.
+- **Lazy-loading proxies** fix only the missing `Include`. They need public `virtual` navigations, load synchronously only, and still leave the graph stale until `DetectChanges`.
+
+### With EFCore.RichDomain
 
 ```csharp
 using EFCore.RichDomain.Annotations;
 
-[ModelEntity] public partial class Department
+[ModelEntity]
+public partial class Blog
 {
+    public Blog(string name, int maxPosts = 100) { Name = name; MaxPosts = maxPosts; }
+
     [Key] public int Id { get; private set; }
-    [GenerateNavigation, GenerateAddRemove, InverseProperty("Department")]
-    internal HashSet<Course> _courses = new();
+    public string Name { get; private set; } = "";
+    public int MaxPosts { get; private set; }
 
-    public void AddCourse(Course c) => addToCourses(c);
+    [GenerateNavigation, InverseProperty("Blog")]
+    internal HashSet<Post> _posts = new();
+
+    public Post Publish(string title) => new Post(this, title);
+
+    // The rule lives in the entity that owns it.
+    public async Task AcceptAsync(Post post)
+    {
+        var posts = await LoadPostsAsync();          // loads once, only if not in memory yet
+        if (posts.Count >= MaxPosts)
+            throw new InvalidOperationException("The blog is full.");
+        post.MoveTo(this);
+    }
 }
 
-[ModelEntity] public partial class Course
+[ModelEntity]
+public partial class Post
 {
-    public Course(Department d) { Department = d; }
+    internal Post(Blog blog, string title) { Blog = blog; Title = title; }
+
     [Key] public int Id { get; private set; }
-    [GenerateNavigation] internal Department _department = null!;
+    public string Title { get; private set; } = "";
+
+    [GenerateNavigation]
+    internal Blog _blog = null!;
+
+    internal void MoveTo(Blog blog) => Blog = blog;  // updates both blogs' Posts and BlogId, right now
 }
 ```
 
-The generator adds to `Course`: `Department` (getter, setter that moves the course between the departments' sets), `LoadDepartmentAsync()`, and `public int DepartmentId { get; private set; }`. It adds to `Department`: `Courses` (read-only), `LoadCoursesAsync()`, `addToCourses`, `removeFromCourses`. Entities get a constructor that EF uses to inject the `DbContext`.
-
-## The generator reads attributes only
-
-The generator sees `[Key]` / `[PrimaryKey]`, `[ForeignKey]`, `[InverseProperty]`, `[Owned]` and its own attributes. **It never sees `OnModelCreating`.** Fluent configuration that changes keys or relationships (`HasKey`, `HasForeignKey`, `HasPrincipalKey`, `OwnsOne`) is invisible to it, and the generated code may not match.
-
-Rules:
-- Put `[ForeignKey]` and `[InverseProperty]` on the **field**; the generator copies them to the property, where EF reads them.
-- Fields that generated code of the other entity updates (inverse collections and references) must be `internal` or wider.
-- Collection fields are `HashSet<T>` or `List<T>`, initialized inline.
-- **Keys:** `[PrimaryKey]` / `[Key]` on the type or a base; otherwise a property named `Id` or `{Type}Id`, as EF's convention finds it.
-- A reference must target a key with a property. A shadow key gives **DDD007**.
-
-## Primary keys only
-
-`[GenerateNavigation]` relationships target the principal's **primary key**. A `[ForeignKey]` named `{navigation}{X}`, where `X` is a non-key property of the principal (`CurrencyCode` → `Currency.Code`), gives **DDD009**. Write alternate-key relationships by hand:
+The service shrinks to "load, ask, save":
 
 ```csharp
-public string CurrencyCode { get; private set; } = null!;
-private Currency? _currency;                                        // no [GenerateNavigation]
-public Currency Currency { get => _currency!; private set { CurrencyCode = value.Code; _currency = value; } }
-
-// OnModelCreating
-b.Entity<Price>().HasOne(p => p.Currency).WithMany(c => c.Prices)
-    .HasForeignKey(p => p.CurrencyCode).HasPrincipalKey(c => c.Code);
+var post = await db.Posts.SingleAsync(p => p.Id == postId);
+var target = await db.Blogs.SingleAsync(b => b.Id == targetBlogId);
+await target.AcceptAsync(post);                      // no Include to remember
+await db.SaveChangesAsync();
 ```
 
-A fluent-only `HasPrincipalKey` without `[ForeignKey]` can't be detected: don't combine it with `[GenerateNavigation]`.
-
-## Owned types
-
-Mark the type `[Owned]`; a `[GenerateNavigation]` reference to it gets no foreign key. A fluent-only `OwnsOne` isn't visible to the generator (DDD007). Owned collections (`OwnsMany`) aren't supported.
-
-## Inheritance
-
-TPH, TPT and TPC work for ordinary inherited navigations.
-
-**Per-subclass inverse collections.** A reference on a base class can pair with a different collection per subclass:
+And the same rule runs in a unit test, with no database at all:
 
 ```csharp
-[ModelEntity] public abstract partial class Pet { [GenerateNavigation] internal Vet? _vet; }
-[ModelEntity] public partial class Dog : Pet { }
-[ModelEntity] public partial class Cat : Pet { }
-[ModelEntity] public partial class Vet
-{
-    [GenerateNavigation, InverseProperty("Vet")] internal HashSet<Dog> _dogs = new();
-    [GenerateNavigation, InverseProperty("Vet")] internal HashSet<Cat> _cats = new();
-}
+var a = new Blog("A");
+var b = new Blog("B");
+var post = a.Publish("Hello");
+
+await b.AcceptAsync(post);
+
+Assert.Empty(a.Posts);          // already removed from the old blog
+Assert.Same(b, post.Blog);
 ```
 
-The property and `VetId` stay on `Pet`; its setter calls a generated hook, `OnVetChanged(old, value)`, which `Dog` and `Cat` override to update `_dogs` or `_cats`. Under **TPT**, EF reports `ForeignKeyPropertiesMappedToUnrelatedTables` (the column is in the base table, the relationships belong to the subclasses). It's a warning EF throws by default; ignore it:
+## Compared with what you use today
+
+| | Plain EF Core | Lazy-loading proxies | **EFCore.RichDomain** |
+|---|---|---|---|
+| Related data | You `Include` it up front | Loads on access (sync) | Loads on access (sync), or `await LoadXAsync()` |
+| Forgotten load | Silent empty or `null` | Handled | Handled |
+| Other side and foreign key | Updated at `DetectChanges` | Updated at `DetectChanges` | **Updated immediately** |
+| Encapsulation | Public setters | Public `virtual` navigations | Private fields, controlled setters |
+| Protection | None | None | **Analyzer** rejects consistency-breaking writes |
+| Runtime machinery | None | Proxy types, `virtual` | None: plain generated C#, no reflection |
+| Unit tests without a database | Logic is in services | Hard (proxies) | Entities work in memory |
+
+## What you write, what you get
+
+You write a field and an attribute:
 
 ```csharp
-optionsBuilder.ConfigureWarnings(w => w.Ignore(RelationalEventId.ForeignKeyPropertiesMappedToUnrelatedTables));
+[GenerateNavigation] internal Blog _blog = null!;
 ```
 
-The suppression applies to the whole context. Under TPT both subclasses share one database constraint, so they can't have different delete behaviors.
+The generator adds:
+- **`Blog`**: a property that loads on first read; its setter moves the post between blogs and writes `BlogId`.
+- **`LoadBlogAsync()`**: the async way to load it, with optional `Include`s.
+- **`BlogId`**: the foreign key, read-only to your code.
+- **For collections:** a read-only `Posts`, and `LoadPostsAsync(filter)`.
+- **With `[GenerateAddRemove]`:** non-public `addToPosts` / `removeFromPosts` helpers, or `linkTags` / `unlinkTagsAsync` for many-to-many.
 
-## One-to-one
+EF reads the generated properties and their attributes as usual, so the relationships need no `OnModelCreating` code.
 
-Put `[ForeignKey]` on the **dependent's reference to its owner**. The owner gets no foreign key. On the owner's side, EF would make the owner the dependent. `[ForeignKey]` on neither side or both gives **DDD008**.
+## Rules in brief
 
-```csharp
-[ModelEntity] public partial class Citizen
-{
-    [GenerateNavigation] internal Passport? _passport;
-}
-[ModelEntity] public partial class Passport
-{
-    public Passport(Citizen citizen) { Citizen = citizen; }
-    [GenerateNavigation, ForeignKey("CitizenId"), DeleteOrphans] internal Citizen _citizen = null!;
-}
-```
+- Entities are `partial` and marked `[ModelEntity]`.
+- Each relationship is a field with `[GenerateNavigation]`. Initialize collection fields inline (`= new()`).
+- Make inverse fields `internal`, so the other entity's generated code can update them.
+- Use `[InverseProperty]` when an entity has more than one relationship to the same type.
+- The generator reads **attributes only**. Keys and relationships configured only in `OnModelCreating` are invisible to it.
 
-- Both setters keep both ends in step: `new Passport(citizen)` sets `citizen.Passport`, and `citizen.Passport = p` sets `p.Citizen`.
-- **The owner's setter loads the current dependent first**, synchronously, when it isn't loaded. The replaced dependent becomes an orphan for EF. There's no query after `LoadPassportAsync()` or an `Include`.
-- **The generator deletes nothing.** What happens to a replaced dependent is EF's delete behavior:
-  - With `[DeleteOrphans]` (it emits `[DeleteBehavior(DeleteBehavior.ClientCascade)]` on the property; EF's attribute isn't allowed on fields), EF deletes the orphan at `SaveChanges`. Also set the orphan timing in your context's constructors:
-    ```csharp
-    ChangeTracker.DeleteOrphansTiming = CascadeTiming.OnSaveChanges;   // Microsoft.EntityFrameworkCore.ChangeTracking
-    ```
-  - Without it, a required relationship under Restrict refuses the replacement ("association severed"): move or delete the old dependent first.
+## Learn more
 
-| Case | `[DeleteOrphans]` + OnSaveChanges | Restrict |
-|---|---|---|
-| replace a dependent | old one deleted at save | refused |
-| replace, **then** move the old one to another owner | moved, kept | refused |
-| move or delete the old one **first** | works | works |
-| replace a dependent added but not saved | never inserted | refused |
-| delete the owner, dependent loaded | dependent deleted | refused |
-| delete the owner, dependent not loaded | database refuses | database refuses |
-| swap two dependents in one save | refused | refused |
+The [documentation](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/README.md) covers:
+- [Overview](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/1-overview.md): the design philosophy and the gaps it closes.
+- [Quick start](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/2-quick-start.md): a complete blog, posts and tags example.
+- [Reference](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/3-reference/README.md): every attribute; one-to-many, many-to-many and one-to-one; inheritance; diagnostics.
+- [Best practices](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/4-best-practices.md): structuring business logic in the model.
+- [Limitations](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/5-limitations.md) and [internals](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/docs/6-internals.md).
 
-Costs and limits:
-- Assigning to an owner whose dependent isn't loaded runs a **synchronous query**, once per owner in a loop. Use `Include` or `Load{Name}Async()` first. Don't assign while a query is still being enumerated (without MARS, SQL Server refuses a second reader).
-- With ClientCascade, deleting the owner deletes its **loaded** dependent. An unloaded one is protected by the database constraint (NO ACTION).
-- Until `SaveChanges`, a replaced dependent is still in memory (in other collections, state Unchanged).
-- **Swaps** in one save are refused by EF (no cycle breaking, [dotnet/efcore#1699](https://github.com/dotnet/efcore/issues/1699)). Use two `SaveChanges` in one transaction: delete and recreate one dependent, or move it to a temporary owner first.
-- Optional dependents (`Citizen? _citizen`) work too: the foreign key is nullable, and EF clears a replaced dependent's key instead of deleting it.
+## Requirements
 
-## Many-to-many with a payload join entity
+- EF Core 7 or later (tested on EF Core 11).
+- A Roslyn 5.12 compiler or newer, such as the .NET 11 SDK.
+- C# with nullable reference types enabled.
 
-`link{Name}` creates the join row with default payload values. Set the payload through the join entity's `DbSet`, or model the join entity explicitly when the payload matters at creation.
+## Contributing
 
-## Diagnostics
+- Build the solution: `dotnet build EFCore.RichDomain.slnx`.
+- Run the runtime tests: `dotnet run --project tests/EFCore.RichDomain.Tests`.
+- Run the diagnostic tests: `bash tests/EFCore.RichDomain.DiagnosticTests/check-diagnostics.sh`.
 
-| Id | Severity | Meaning |
-|---|---|---|
-| DDD001 | Error | `[GenerateAddRemove]` on a field that isn't a collection |
-| DDD002 | Error | a collection navigation field isn't initialized inline |
-| DDD003 | Error | a navigation is written by more than one generated add/remove method |
-| DDD004 | Warning | a reference has no determinable inverse although the target has collections of its type: add `[InverseProperty]` |
-| DDD005 | Error | `[InverseProperty]` doesn't name a navigation that points back |
-| DDD006 | Error | hand-written change to a paired navigation, a generated foreign key, or a call to a generated `On{Name}Changed` hook (analyzer) |
-| DDD007 | Error | no foreign-key property can be generated (shadow principal key, name clash, column-count mismatch) |
-| DDD008 | Error | a one-to-one relationship with `[ForeignKey]` on neither side or both |
-| DDD009 | Error | a `[ForeignKey]` to an alternate key |
-| DDD010 | Error | `[DeleteOrphans]` on a field that isn't a one-to-one dependent's reference |
-
-## Tests
-
-- `tests/EFCore.RichDomain.Tests`: runtime checks against EF Core on SQLite in memory (`dotnet run --project tests/EFCore.RichDomain.Tests`; the exit code is the number of failures).
-- `tests/EFCore.RichDomain.DiagnosticTests`: one build per expected diagnostic (`bash tests/EFCore.RichDomain.DiagnosticTests/check-diagnostics.sh`).
-
-## Building and releasing
-
-- CI (`.github/workflows/ci.yml`) builds the solution and runs both test suites on every push and pull request.
-- Releases (`.github/workflows/release.yml`): set `PackageVersion` in the project files, then push a tag `v<generator version>` (for example `v1.0.16`). The workflow checks that the tag matches, runs the tests, and pushes both packages to nuget.org (a package whose version is already there is skipped). It publishes with [nuget.org trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing): no API key is stored; a trusted-publishing policy on nuget.org (owner `Mohamed1984`, repository `EFCore.RichDomain`, workflow `release.yml`, no environment) lets the workflow exchange GitHub's OIDC token for a one-hour key.
+CI runs all three on every push and pull request. Releases are published to nuget.org from a `v*` tag, using [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/Mohamed1984/EFCore.RichDomain/blob/main/LICENSE).
