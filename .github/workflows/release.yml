@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Check the tag matches the generator version
+        run: |
+          version=$(dotnet msbuild src/EFCore.RichDomain/EFCore.RichDomain.csproj -getProperty:PackageVersion)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match PackageVersion $version"; exit 1
+          fi
+
+      - name: Pack
+        run: |
+          dotnet pack src/EFCore.RichDomain/EFCore.RichDomain.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
+          dotnet pack src/EFCore.RichDomain.Annotations/EFCore.RichDomain.Annotations.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/*.nupkg
+
+      - name: Push to nuget.org
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

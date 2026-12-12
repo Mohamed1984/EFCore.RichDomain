@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compile-time checks of the generator's diagnostics: run check-diagnostics.sh (one build per case). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>CS8618</NoWarn>
+    <DefineConstants>$(DefineConstants);$(Case)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <ProjectReference Include="../../src/EFCore.RichDomain.Annotations/EFCore.RichDomain.Annotations.csproj" />
+    <ProjectReference Include="../../src/EFCore.RichDomain/EFCore.RichDomain.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

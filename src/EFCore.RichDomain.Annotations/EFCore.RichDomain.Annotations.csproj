@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>netstandard2.0</TargetFramework>
+		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+		<PackageVersion>1.0.4</PackageVersion>
+		<PackageId>EFCore.RichDomain.Annotations</PackageId>
+		<Description>Attributes for the EFCore.RichDomain source generator: [ModelEntity], [GenerateNavigation], [GenerateAddRemove] and [DeleteOrphans].</Description>
+		<PackageTags>efcore;entity-framework-core;ddd;domain-driven-design;rich-domain-model;navigation;attributes</PackageTags>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<!-- Local builds pack into the shared feed; CI (CI=true) keeps the default bin folder. -->
+	<PropertyGroup Condition="'$(CI)' != 'true'">
+		<BaseOutputPath>J:\Google Drive\Software projects\SharedLibraries</BaseOutputPath>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+	</ItemGroup>
+
+</Project>

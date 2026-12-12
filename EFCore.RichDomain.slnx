@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EFCore.RichDomain/EFCore.RichDomain.csproj" Id="4482b946-b26e-44db-ae9a-73ab7212aaf8" />
+    <Project Path="src/EFCore.RichDomain.Annotations/EFCore.RichDomain.Annotations.csproj" Id="7a3af307-6dc5-4971-9e91-2add22601e4d" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EFCore.RichDomain.Tests/EFCore.RichDomain.Tests.csproj" />
+    <Project Path="tests/EFCore.RichDomain.DiagnosticTests/EFCore.RichDomain.DiagnosticTests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/EFCore.RichDomain.Sample/EFCore.RichDomain.Sample.csproj" />
+  </Folder>
+</Solution>
