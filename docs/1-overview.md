@@ -1,5 +1,44 @@
 # 1. Overview
 
+## Design philosophy: write the model as if every entity were in memory
+
+> **Write business logic as plain object-oriented code over an object graph that's entirely in memory. The generator's job is to make that assumption hold.**
+
+Business code navigates references and collections, calls methods on related objects, and relies on encapsulation, polymorphism and aggregates, the way it would if the whole model lived in memory. It doesn't use the `DbContext`, queries, repositories or foreign-key values. The database is a persistence detail behind the graph.
+
+Three guarantees make the assumption true:
+
+1. **Whatever isn't in memory yet is loaded when you reach for it.** Every navigation loads itself on first access, through the entity's own `DbContext`.
+2. **The graph is never stale.** Every change updates both ends of the relationship and the foreign key immediately, tracked or not. Code never sees a course whose `Department` disagrees with the department's `Courses`.
+3. **Nothing reaches the database until `SaveChanges`.** During a business operation, the in-memory graph *is* the truth. `SaveChanges` makes it permanent in one unit of work.
+
+The one concession to the database is `await`. Loading may do I/O, so business code calls `await Load{Name}Async()` instead of reading the property. The code keeps the shape of an in-memory traversal:
+
+```csharp
+// Not this: a service thinking in queries and keys
+var enrolled = await db.Enrollments.CountAsync(e => e.CourseId == courseId);
+if (enrolled >= course.Capacity) throw new ValidationException("The course is full.");
+db.Enrollments.Add(new Enrollment { StudentId = studentId, CourseId = courseId });
+
+// This: the entity, thinking in objects
+public partial class Course
+{
+    public async Task<Enrollment> EnrollAsync(Student student)
+    {
+        if ((await LoadEnrollmentsAsync()).Count >= Capacity)
+            throw new ValidationException($"{this} is full.");
+        if (await student.HasPassedAsync(this))
+            throw new ValidationException($"{student} already passed {this}.");
+        return new Enrollment(student, this);   // now in both student.Enrollments and course.Enrollments
+    }
+}
+```
+
+What follows from this:
+- **Rules live with the data they govern**, as methods on the entities, not in services. See [Best practices](4-best-practices.md).
+- **Loading strategy is an optimization, not logic.** `Include` and filtered loads are chosen at the boundary, by the code that starts the operation. They make the same business code faster without changing what it means. When a collection is genuinely too large to load, a filtered load or a query is a deliberate, local exception.
+- **The model can be tested without a database.** An object graph built in a test is a valid world: entities created in code don't try to load, and every relationship is already consistent.
+
 ## Purpose
 
 A rich domain model keeps business rules inside the entities: an `Order` knows how to add a line, a `Course` checks its own prerequisites, and services only load an aggregate, call a method and save. EF Core can persist such models (backing fields, private setters, constructors), but it leaves the hard parts of the object graph to you. EFCore.RichDomain generates those parts.

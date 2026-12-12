@@ -2,7 +2,9 @@
 
 A C# source generator for EF Core rich domain models (DDD style): private backing fields, navigations that stay consistent in memory, and no public setters on relationships.
 
-**Documentation:** [docs/](docs/README.md): overview, quick start, reference, best practices, limitations and internals.
+**Design philosophy:** write business logic with OOP patterns, as if every entity were in memory. Navigate the object graph and keep the rules inside the entities; the generated code loads what's missing, keeps every relationship consistent, and leaves persistence to `SaveChanges`.
+
+**Documentation:** [docs/](docs/README.md): design philosophy, overview, quick start, reference, best practices, limitations and internals.
 
 For every `[GenerateNavigation]` field it generates:
 - **the navigation property**, with a getter that lazy-loads synchronously once, and an async loader `Load{Name}Async()`;

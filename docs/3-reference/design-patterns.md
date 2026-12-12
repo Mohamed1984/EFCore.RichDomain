@@ -1,6 +1,6 @@
 # Design patterns
 
-The generated code implements several well-known patterns. Knowing them helps you write the hand-written part of each entity so it fits.
+The generated code implements several well-known patterns. Knowing them helps you write the hand-written part of each entity so it fits. All of them serve the same [design philosophy](../1-overview.md#design-philosophy-write-the-model-as-if-every-entity-were-in-memory): business logic is written with OOP patterns, as if every entity were in memory.
 
 ## Aggregate and aggregate root (DDD)
 

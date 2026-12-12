@@ -1,6 +1,19 @@
 # 4. Best practices
 
-The generator handles relationships. The rest of a rich domain model is a matter of structure. This page describes the structure the generator was designed for.
+The generator is built around one idea: **write business logic with OOP patterns, as if every entity were in memory** (see [Design philosophy](1-overview.md#design-philosophy-write-the-model-as-if-every-entity-were-in-memory)). This page turns that idea into concrete structure.
+
+## Think in objects, not queries
+
+When you write a business rule, ask *"which objects does this rule involve, and how do I reach them?"*, not *"which rows do I need to query?"* Then write it as a method on the entity that owns the rule, reaching related objects through their navigations:
+
+| Instead of | Write |
+|---|---|
+| `db.Lines.Where(l => l.OrderId == id).Sum(l => l.Total)` in a service | `(await order.LoadLinesAsync()).Sum(l => l.Total)` in `Order` |
+| `line.OrderId = other.Id` | `line.MoveTo(other)`, which assigns `Order` |
+| `if (course.Kind == Kind.Credit) ... else ...` | a virtual method overridden in `CreditCourse` and `LevelCourse` |
+| `db.Remove(line)` from a service | `order.RemoveLine(line)`, which validates, then calls `removeFromLines` |
+
+The only sign of the database in business code is `await` on `Load{Name}Async()`. Queries, `Include` and transactions belong to the code that starts an operation, not to the rules.
 
 ## Put the business logic in the model
 

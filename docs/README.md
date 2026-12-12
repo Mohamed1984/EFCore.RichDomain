@@ -2,9 +2,11 @@
 
 EFCore.RichDomain is a C# source generator for EF Core entity models written as rich domain models. You declare relationships as private fields. It generates the navigation properties, lazy and async loading, foreign-key properties, and the code that keeps both ends of every relationship consistent in memory.
 
+**Design philosophy: write business logic with OOP patterns, as if every entity were in memory.** Navigate the object graph, call methods on related objects, and keep the rules inside the entities. The generator makes that assumption hold: whatever isn't loaded is loaded when reached, every change keeps the graph consistent, and nothing reaches the database until `SaveChanges`. See [Design philosophy](1-overview.md#design-philosophy-write-the-model-as-if-every-entity-were-in-memory).
+
 ## Contents
 
-1. [Overview](1-overview.md): what the generator is for, and the gap in EF Core it closes.
+1. [Overview](1-overview.md): the design philosophy, what the generator is for, and the gap in EF Core it closes.
 2. [Quick start](2-quick-start.md): install, write a model, use it.
 3. [Reference](3-reference/README.md)
    - [Annotations](3-reference/annotations.md): every attribute the generator reads, and what it generates.
