@@ -5,19 +5,8 @@
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 		<PackageVersion>1.0.4</PackageVersion>
 		<PackageId>EFCore.RichDomain.Annotations</PackageId>
-		<Description>Attributes for the EFCore.RichDomain source generator: [ModelEntity], [GenerateNavigation], [GenerateAddRemove] and [DeleteOrphans].</Description>
+		<Description>Attributes for the EFCore.RichDomain source generator: [ModelEntity] marks an entity, [GenerateNavigation] turns a private field into a navigation that keeps its foreign key and inverse in step, [GenerateAddRemove] adds Add/Remove or link/unlink methods to a collection, and [DeleteOrphans] lets EF delete a replaced one-to-one dependent at SaveChanges. Reference it from the project that holds your entity model.</Description>
 		<PackageTags>efcore;entity-framework-core;ddd;domain-driven-design;rich-domain-model;navigation;attributes</PackageTags>
-		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 	</PropertyGroup>
-
-	<!-- Local builds pack into the shared feed; CI (CI=true) keeps the default bin folder. -->
-	<PropertyGroup Condition="'$(CI)' != 'true'">
-		<BaseOutputPath>J:\Google Drive\Software projects\SharedLibraries</BaseOutputPath>
-	</PropertyGroup>
-
-	<ItemGroup>
-		<None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
-	</ItemGroup>
 
 </Project>

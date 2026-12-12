@@ -25,10 +25,11 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match PackageVersion $version"; exit 1
           fi
 
+      # GeneratePackageOnBuild=false: with it on, a fresh pack runs before the DLL is copied (NU5026).
       - name: Pack
         run: |
-          dotnet pack src/EFCore.RichDomain/EFCore.RichDomain.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
-          dotnet pack src/EFCore.RichDomain.Annotations/EFCore.RichDomain.Annotations.csproj -c Release -o artifacts -p:ContinuousIntegrationBuild=true
+          dotnet pack src/EFCore.RichDomain/EFCore.RichDomain.csproj -c Release -o artifacts -p:GeneratePackageOnBuild=false -p:ContinuousIntegrationBuild=true
+          dotnet pack src/EFCore.RichDomain.Annotations/EFCore.RichDomain.Annotations.csproj -c Release -o artifacts -p:GeneratePackageOnBuild=false -p:ContinuousIntegrationBuild=true
 
       - uses: actions/upload-artifact@v4
         with:

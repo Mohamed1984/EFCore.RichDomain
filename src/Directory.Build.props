@@ -1,0 +1,23 @@
+<Project>
+
+	<!-- Package metadata shared by EFCore.RichDomain and EFCore.RichDomain.Annotations. -->
+	<PropertyGroup>
+		<Authors>Mohamed Hamdy Merzban</Authors>
+		<Copyright>Copyright (c) 2026 Mohamed Hamdy Merzban</Copyright>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageProjectUrl>https://github.com/Mohamed1984/EFCore.RichDomain</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/Mohamed1984/EFCore.RichDomain.git</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<!-- Local builds pack into the shared feed; CI (CI=true) keeps the default bin folder. -->
+	<PropertyGroup Condition="'$(CI)' != 'true'">
+		<BaseOutputPath>J:\Google Drive\Software projects\SharedLibraries</BaseOutputPath>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="$(MSBuildThisFileDirectory)..\README.md" Pack="true" PackagePath="\" Visible="false" />
+	</ItemGroup>
+
+</Project>

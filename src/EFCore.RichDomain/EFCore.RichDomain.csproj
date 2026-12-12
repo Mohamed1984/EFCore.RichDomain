@@ -11,10 +11,8 @@
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 		<PackageVersion>1.0.16</PackageVersion>
 		<PackageId>EFCore.RichDomain</PackageId>
-		<Description>Roslyn source generator for EF Core rich domain models: generates lazy-loading navigations whose foreign keys and inverse navigations stay in step, Add/Remove and link/unlink methods, and analyzers that keep business code from bypassing them. Use with EFCore.RichDomain.Annotations.</Description>
+		<Description>Source generator for EF Core rich domain models (DDD style). Mark a private field with [GenerateNavigation] and it generates the navigation property: a getter that lazy-loads once, an async Load{Name}Async(), and a setter that keeps the foreign key and the inverse navigation in step, so the object graph stays consistent in memory before SaveChanges. Also generates foreign-key properties, Add/Remove and link/unlink methods for collections, and analyzers that stop code from bypassing them. Supports one-to-many, many-to-many, one-to-one, composite keys, owned types and TPH/TPT/TPC inheritance. The mapping is read from data annotations ([Key], [ForeignKey], [InverseProperty]). Install together with EFCore.RichDomain.Annotations.</Description>
 		<PackageTags>efcore;entity-framework-core;ddd;domain-driven-design;rich-domain-model;navigation;lazy-loading;source-generator</PackageTags>
-		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<DevelopmentDependency>true</DevelopmentDependency>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 		<IncludeBuildOutput>false</IncludeBuildOutput>
@@ -30,15 +28,6 @@
 	<PropertyGroup>
 		<GetTargetPathDependsOn>$(GetTargetPathDependsOn);GetDependencyTargetPaths</GetTargetPathDependsOn>
 	</PropertyGroup>
-
-	<!-- Local builds pack into the shared feed; CI (CI=true) keeps the default bin folder. -->
-	<PropertyGroup Condition="'$(CI)' != 'true'">
-		<BaseOutputPath>J:\Google Drive\Software projects\SharedLibraries</BaseOutputPath>
-	</PropertyGroup>
-
-	<ItemGroup>
-		<None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
-	</ItemGroup>
 
 	<Target Name="GetDependencyTargetPaths">
 		<ItemGroup>
