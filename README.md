@@ -2,6 +2,8 @@
 
 A C# source generator for EF Core rich domain models (DDD style): private backing fields, navigations that stay consistent in memory, and no public setters on relationships.
 
+**Documentation:** [docs/](docs/README.md): overview, quick start, reference, best practices, limitations and internals.
+
 For every `[GenerateNavigation]` field it generates:
 - **the navigation property**, with a getter that lazy-loads synchronously once, and an async loader `Load{Name}Async()`;
 - **a setter that keeps both ends in step**: the inverse collection or reference, and the foreign-key property;
@@ -119,7 +121,7 @@ Put `[ForeignKey]` on the **dependent's reference to its owner**. The owner gets
 - **The generator deletes nothing.** What happens to a replaced dependent is EF's delete behavior:
   - With `[DeleteOrphans]` (it emits `[DeleteBehavior(DeleteBehavior.ClientCascade)]` on the property; EF's attribute isn't allowed on fields), EF deletes the orphan at `SaveChanges`. Also set the orphan timing in your context's constructors:
     ```csharp
-    ChangeTracker.DeleteOrphansTiming = CascadeTiming.OnSaveChanges;
+    ChangeTracker.DeleteOrphansTiming = CascadeTiming.OnSaveChanges;   // Microsoft.EntityFrameworkCore.ChangeTracking
     ```
   - Without it, a required relationship under Restrict refuses the replacement ("association severed"): move or delete the old dependent first.
 
